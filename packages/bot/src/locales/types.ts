@@ -190,6 +190,14 @@ export interface Translations {
   try_again: string;
   contact_for_help: string;
 
+  // Pagination for long lists (trainers, classes, promos)
+  list: {
+    more: string;
+    to_start: string;
+    page: string;
+    of: string;
+  };
+
   // Date formatting (comma-separated)
   dates: {
     days_short: string;

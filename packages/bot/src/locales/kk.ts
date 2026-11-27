@@ -190,6 +190,14 @@ export const kk: Translations = {
   try_again: 'Қайталап көріңіз',
   contact_for_help: 'Көмек үшін менеджермен байланысыңыз',
 
+  // Pagination for long lists
+  list: {
+    more: '➡️ Тағы',
+    to_start: '↩️ Басына',
+    page: 'Бет',
+    of: '/',
+  },
+
   // Date formatting
   dates: {
     days_short: 'Жс,Дс,Сс,Ср,Бс,Жм,Сб',

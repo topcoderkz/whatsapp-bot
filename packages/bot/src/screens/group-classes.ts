@@ -4,16 +4,22 @@ import { whatsappClient } from '../whatsapp/client';
 import { prisma } from '../db/client';
 import { State } from '../conversation/states';
 import { t, type Language } from '../locales';
+import { itemRowId, pageLabel, paginateRows, parseItemId, parsePageId } from './list-pagination';
+
+export const CLASSES_PAGE_PREFIX = 'classes_page_';
+const CLASS_ITEM_PREFIX = 'class_';
 
 export async function handleGroupClasses(input: UserInput, session: SessionData): Promise<void> {
   const lang = (session.language || 'ru') as Language;
   const selection = input.listId || input.buttonId;
 
-  if (selection?.startsWith('class_')) {
-    const classId = parseInt(selection.replace('class_', ''), 10);
+  const requestedPage = parsePageId(selection, CLASSES_PAGE_PREFIX) ?? 1;
+
+  const picked = parseItemId(selection, CLASS_ITEM_PREFIX);
+  if (picked) {
     await sessionStore.update(input.phone, { state: State.CLASS_DETAIL });
     const { handleClassDetail } = await import('./class-detail');
-    await handleClassDetail(input, { ...session, state: State.CLASS_DETAIL }, classId);
+    await handleClassDetail(input, { ...session, state: State.CLASS_DETAIL }, picked.id, picked.page);
     return;
   }
 
@@ -48,17 +54,24 @@ export async function handleGroupClasses(input: UserInput, session: SessionData)
     return;
   }
 
-  const rows = classes.slice(0, 9).map((c: any) => ({
-    id: `class_${c.id}`,
-    title: c.name.slice(0, 24),
-    description: c.trainer ? `${t(lang, 'classes.trainer_label')} ${c.trainer.name}` : undefined,
-  }));
+  const { rows, page, totalPages } = paginateRows(classes, requestedPage, {
+    pagePrefix: CLASSES_PAGE_PREFIX,
+    lang,
+    toRow: (c: any, p) => ({
+      id: itemRowId(CLASS_ITEM_PREFIX, c.id, p),
+      title: c.name.slice(0, 24),
+      description: c.trainer ? `${t(lang, 'classes.trainer_label')} ${c.trainer.name}` : undefined,
+    }),
+  });
 
   rows.push({ id: 'back_bmenu', title: t(lang, 'back'), description: t(lang, 'nav.to_branch') });
 
+  let body = `${t(lang, 'classes.title')} 👥\n\n${t(lang, 'classes.select_class')}`;
+  if (totalPages > 1) body += `\n\n${pageLabel(lang, page, totalPages)}`;
+
   await whatsappClient.sendList(
     input.phone,
-    `${t(lang, 'classes.title')} 👥\n\n${t(lang, 'classes.select_class')}`,
+    body,
     t(lang, 'classes.classes_label'),
     [{ title: t(lang, 'classes.schedule'), rows }]
   );

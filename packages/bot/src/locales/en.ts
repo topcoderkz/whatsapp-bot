@@ -190,6 +190,14 @@ export const en: Translations = {
   try_again: 'Please try again',
   contact_for_help: 'Contact manager for assistance',
 
+  // Pagination for long lists
+  list: {
+    more: '➡️ More',
+    to_start: '↩️ Back to start',
+    page: 'Page',
+    of: 'of',
+  },
+
   // Date formatting
   dates: {
     days_short: 'Sun,Mon,Tue,Wed,Thu,Fri,Sat',

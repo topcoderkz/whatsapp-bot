@@ -4,16 +4,22 @@ import { whatsappClient } from '../whatsapp/client';
 import { prisma } from '../db/client';
 import { State } from '../conversation/states';
 import { t, type Language } from '../locales';
+import { itemRowId, pageLabel, paginateRows, parseItemId, parsePageId } from './list-pagination';
+
+export const PROMOS_PAGE_PREFIX = 'promos_page_';
+const PROMO_ITEM_PREFIX = 'promo_';
 
 export async function handlePromotions(input: UserInput, session: SessionData): Promise<void> {
   const lang = (session.language || 'ru') as Language;
   const selection = input.listId || input.buttonId;
 
-  if (selection?.startsWith('promo_')) {
-    const promoId = parseInt(selection.replace('promo_', ''), 10);
+  const requestedPage = parsePageId(selection, PROMOS_PAGE_PREFIX) ?? 1;
+
+  const picked = parseItemId(selection, PROMO_ITEM_PREFIX);
+  if (picked) {
     await sessionStore.update(input.phone, { state: State.PROMO_DETAIL });
     const { handlePromoDetail } = await import('./promo-detail');
-    await handlePromoDetail(input, { ...session, state: State.PROMO_DETAIL }, promoId);
+    await handlePromoDetail(input, { ...session, state: State.PROMO_DETAIL }, picked.id, picked.page);
     return;
   }
 
@@ -56,17 +62,24 @@ export async function handlePromotions(input: UserInput, session: SessionData): 
     return;
   }
 
-  const rows = promos.slice(0, 9).map((p: any) => ({
-    id: `promo_${p.id}`,
-    title: p.title.slice(0, 24),
-    description: p.description?.slice(0, 72) || undefined,
-  }));
+  const { rows, page, totalPages } = paginateRows(promos, requestedPage, {
+    pagePrefix: PROMOS_PAGE_PREFIX,
+    lang,
+    toRow: (p: any, pg) => ({
+      id: itemRowId(PROMO_ITEM_PREFIX, p.id, pg),
+      title: p.title.slice(0, 24),
+      description: p.description?.slice(0, 72) || undefined,
+    }),
+  });
 
   rows.push({ id: 'back_main', title: t(lang, 'back'), description: t(lang, 'nav.to_main') });
 
+  let body = t(lang, 'promotions.title');
+  if (totalPages > 1) body += `\n\n${pageLabel(lang, page, totalPages)}`;
+
   await whatsappClient.sendList(
     input.phone,
-    t(lang, 'promotions.title'),
+    body,
     t(lang, 'promotions.title').replace(/\s*🎁\s*/, ''),
     [{ title: t(lang, 'promotions.current'), rows }]
   );

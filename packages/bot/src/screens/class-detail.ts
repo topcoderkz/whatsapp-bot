@@ -4,12 +4,21 @@ import { whatsappClient } from '../whatsapp/client';
 import { prisma } from '../db/client';
 import { State } from '../conversation/states';
 import { t, type Language } from '../locales';
+import { parsePageId } from './list-pagination';
+import { CLASSES_PAGE_PREFIX } from './group-classes';
 
-export async function handleClassDetail(input: UserInput, session: SessionData, classId?: number): Promise<void> {
+export async function handleClassDetail(
+  input: UserInput,
+  session: SessionData,
+  classId?: number,
+  page = 1
+): Promise<void> {
   const lang = (session.language || 'ru') as Language;
   const selection = input.listId || input.buttonId;
 
-  if (selection === 'back_classes') {
+  // "classes_page_N" returns to the page the class was picked from;
+  // "back_classes" is the legacy id in older chat messages.
+  if (selection === 'back_classes' || parsePageId(selection, CLASSES_PAGE_PREFIX) !== null) {
     await sessionStore.update(input.phone, { state: State.GROUP_CLASSES });
     const { handleGroupClasses } = await import('./group-classes');
     await handleGroupClasses(input, session);
@@ -39,7 +48,12 @@ export async function handleClassDetail(input: UserInput, session: SessionData, 
     await whatsappClient.sendText(input.phone, t(lang, 'classes.not_found'));
     await sessionStore.update(input.phone, { state: State.GROUP_CLASSES });
     const { handleGroupClasses } = await import('./group-classes');
-    await handleGroupClasses(input, session);
+    // Swap the "class_X" selection for the page id — passing it through
+    // unchanged makes the list re-open this (missing) class in a loop.
+    await handleGroupClasses(
+      { ...input, listId: `${CLASSES_PAGE_PREFIX}${page}`, buttonId: undefined },
+      session
+    );
     return;
   }
 
@@ -59,7 +73,7 @@ export async function handleClassDetail(input: UserInput, session: SessionData, 
     input.phone,
     text,
     [
-      { id: 'back_classes', title: t(lang, 'classes.back_to_classes') },
+      { id: `${CLASSES_PAGE_PREFIX}${page}`, title: t(lang, 'classes.back_to_classes') },
       { id: 'back_bmenu', title: t(lang, 'nav.branch_menu') },
     ]
   );

@@ -190,6 +190,14 @@ export const ru: Translations = {
   try_again: 'Попробуйте снова',
   contact_for_help: 'Для помощи свяжитесь с менеджером',
 
+  // Pagination for long lists
+  list: {
+    more: '➡️ Ещё',
+    to_start: '↩️ В начало',
+    page: 'Страница',
+    of: 'из',
+  },
+
   // Date formatting
   dates: {
     days_short: 'Вс,Пн,Вт,Ср,Чт,Пт,Сб',

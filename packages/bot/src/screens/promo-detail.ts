@@ -4,12 +4,21 @@ import { whatsappClient } from '../whatsapp/client';
 import { prisma } from '../db/client';
 import { State } from '../conversation/states';
 import { t, formatLocalDate, type Language } from '../locales';
+import { parsePageId } from './list-pagination';
+import { PROMOS_PAGE_PREFIX } from './promotions';
 
-export async function handlePromoDetail(input: UserInput, session: SessionData, promoId?: number): Promise<void> {
+export async function handlePromoDetail(
+  input: UserInput,
+  session: SessionData,
+  promoId?: number,
+  page = 1
+): Promise<void> {
   const lang = (session.language || 'ru') as Language;
   const selection = input.listId || input.buttonId;
 
-  if (selection === 'back_promos') {
+  // "promos_page_N" returns to the page the promo was picked from;
+  // "back_promos" is the legacy id in older chat messages.
+  if (selection === 'back_promos' || parsePageId(selection, PROMOS_PAGE_PREFIX) !== null) {
     await sessionStore.update(input.phone, { state: State.PROMOTIONS });
     const { handlePromotions } = await import('./promotions');
     await handlePromotions(input, session);
@@ -36,7 +45,12 @@ export async function handlePromoDetail(input: UserInput, session: SessionData, 
     await whatsappClient.sendText(input.phone, t(lang, 'promotions.not_found'));
     await sessionStore.update(input.phone, { state: State.PROMOTIONS });
     const { handlePromotions } = await import('./promotions');
-    await handlePromotions(input, session);
+    // Swap the "promo_X" selection for the page id — passing it through
+    // unchanged makes the list re-open this (missing) promo in a loop.
+    await handlePromotions(
+      { ...input, listId: `${PROMOS_PAGE_PREFIX}${page}`, buttonId: undefined },
+      session
+    );
     return;
   }
 
@@ -54,7 +68,7 @@ export async function handlePromoDetail(input: UserInput, session: SessionData, 
     input.phone,
     text,
     [
-      { id: 'back_promos', title: t(lang, 'promotions.back_to_promos') },
+      { id: `${PROMOS_PAGE_PREFIX}${page}`, title: t(lang, 'promotions.back_to_promos') },
       { id: 'back_main', title: t(lang, 'nav.main_menu') },
     ]
   );
